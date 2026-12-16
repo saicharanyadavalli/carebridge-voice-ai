@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: carebridge-api
+    name: carebridge-backend
     runtime: python
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
@@ -9,8 +9,15 @@ services:
     region: singapore
     envVars:
       - key: LLM_PROVIDER
-        value: auto
+        value: gemini
       - key: APP_LANGUAGE
         value: en
       - key: ALLOWED_ORIGINS
-        value: "*"
+        value: https://carebridge-frontend-6wyh.onrender.com,https://carebridge-backend-x14u.onrender.com
+
+  - type: web
+    name: carebridge-frontend
+    runtime: static
+    buildCommand: echo "Frontend build completed"
+    staticPublishPath: static
+    plan: free

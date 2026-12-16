@@ -154,3 +154,16 @@ def test_session_store_sqlite_persistence(tmp_path):
     assert reloaded.elderStatus["breakfast"] is True
     assert len(reloaded.transcript) == 1
     assert reloaded.transcript[0]["text"] == "I had oatmeal"
+
+def test_safety_guardrails_negation_awareness():
+    """Negated symptoms ('not dizzy', 'no chest pain') must NOT trigger false emergency alerts."""
+    session = SessionState(callId="test_negation", startedAt="2026-12-16T00:00:00Z")
+
+    assert SafetyGuardrail.check_emergency("I am not dizzy anymore, it passed.", session) is None
+    assert SafetyGuardrail.check_emergency("My dizziness has passed after drinking water.", session) is None
+    assert SafetyGuardrail.check_emergency("I have no chest pain today.", session) is None
+
+    # Unnegated symptom still triggers immediately
+    dizzy_res = SafetyGuardrail.check_emergency("I am feeling dizzy right now", session)
+    assert dizzy_res is not None
+    assert dizzy_res["status_updates"]["dizziness"] is True

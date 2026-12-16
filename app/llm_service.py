@@ -157,7 +157,7 @@ class LLMService:
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
-            "HTTP-Referer": "https://carebridge.local",
+            "HTTP-Referer": "https://carebridge-frontend-6wyh.onrender.com",
             "X-Title": "CareBridge Voice AI"
         }
         
@@ -574,6 +574,25 @@ class LLMService:
                 "reply": f"{ack} {q}",
                 "memory_updates": [{"category": "general", "value": "Ate dinner" if had_dinner else "Skipped dinner", "importance": "low"}],
                 "status_updates": {"dinner": had_dinner},
+                "concern": {"level": "none", "reason": None, "action": None}
+            }
+
+        # 9. Hydration Topic or Answering Hydration Question
+        if pending == "hydration" or has_words(["water", "hydrat", "glasses", "thirsty", "पानी"]):
+            had_water = not (has_words(["haven't", "havent", "not", "no", "didn't", "didnt", "नहीं"]) or is_negative)
+            if is_hindi:
+                ack = "पर्याप्त पानी पीते रहना बहुत अच्छी बात है!" if had_water else "कृपया दिन भर में थोड़ा-थोड़ा पानी पीते रहें ताकि आप तरोताज़ा रहें।"
+            else:
+                ack = "Staying well hydrated is wonderful for your energy!" if had_water else "Please try to sip some water regularly today to stay hydrated."
+
+            status["hydration"] = had_water
+            asked_topics.add("hydration")
+            _, q = next_unasked()
+
+            return {
+                "reply": f"{ack} {q}",
+                "memory_updates": [{"category": "general", "value": "Staying hydrated" if had_water else "Needs hydration reminder", "importance": "low"}],
+                "status_updates": {"hydration": had_water},
                 "concern": {"level": "none", "reason": None, "action": None}
             }
 

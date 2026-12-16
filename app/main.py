@@ -1,5 +1,8 @@
 import os
+import time
 import logging
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional
 from fastapi import FastAPI, HTTPException, Request, Response, UploadFile, File, Form
@@ -16,7 +19,7 @@ from app.status_manager import StatusManager
 from app.memory_manager import MemoryManager
 from app.concern_manager import ConcernManager
 from app.state.reducer import StateReducer
-from app.guardrails import SafetyGuardrail
+from app.guardrails import SafetyGuardrail, MEDICAL_DISCLAIMER
 from app.llm_service import LLMService
 from app.summary_service import SummaryService
 from app.sarvam_service import SarvamService
@@ -25,7 +28,29 @@ from app.dialogue_engine.fsm import DialogueFSM
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("carebridge.main")
 
-app = FastAPI(title="CareBridge Voice AI", version="2.0.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    await SarvamService.close_client()
+    await SummaryService.close_client()
+
+app = FastAPI(title="CareBridge Voice AI", version="2.0.0", lifespan=lifespan)
+
+# Lightweight in-memory sliding-window rate limiter (per IP, 60 req/min)
+_RATE_LIMIT_BUCKETS: Dict[str, deque] = defaultdict(deque)
+RATE_LIMIT_MAX_REQUESTS = 60
+RATE_LIMIT_WINDOW_SECONDS = 60.0
+
+def _enforce_rate_limit(request: Request, scope: str) -> None:
+    client_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "unknown")
+    key = f"{scope}:{client_ip}"
+    now = time.monotonic()
+    bucket = _RATE_LIMIT_BUCKETS[key]
+    while bucket and (now - bucket[0]) > RATE_LIMIT_WINDOW_SECONDS:
+        bucket.popleft()
+    if len(bucket) >= RATE_LIMIT_MAX_REQUESTS:
+        raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment and try again.")
+    bucket.append(now)
 
 # Configure CORS for local development and production deployments
 raw_origins = getattr(config, "ALLOWED_ORIGINS", "*")
@@ -93,8 +118,9 @@ async def voice_tts(req: VoiceTTSRequest):
 MAX_AUDIO_SIZE_BYTES = 10 * 1024 * 1024  # 10MB
 
 @app.post("/api/voice/stt")
-async def voice_stt(file: UploadFile = File(...), language: Optional[str] = Form(None)):
+async def voice_stt(http_request: Request, file: UploadFile = File(...), language: Optional[str] = Form(None)):
     """Transcribes audio using Sarvam AI Saaras speech recognition."""
+    _enforce_rate_limit(http_request, "stt")
     if file.size and file.size > MAX_AUDIO_SIZE_BYTES:
         raise HTTPException(status_code=413, detail="Audio file exceeds 10MB limit")
 
@@ -145,7 +171,7 @@ async def start_session(req: Optional[StartSessionRequest] = None):
     }
 
 @app.post("/api/chat")
-async def chat(request: ChatRequest):
+async def chat(request: ChatRequest, http_request: Request):
     """
     Handles one conversation turn with low-latency execution & deterministic safety:
     1. Reconciles session state from SQLite/cache
@@ -155,6 +181,7 @@ async def chat(request: ChatRequest):
     5. Event-sourced State Reducer updates
     6. Persists canonical state & returns voice payload
     """
+    _enforce_rate_limit(http_request, "chat")
     session = session_store.get_session(request.callId)
     if not session:
         logger.warning(f"Session {request.callId} not found (server was likely restarted). Automatically re-creating session.")

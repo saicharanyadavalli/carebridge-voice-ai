@@ -2,7 +2,6 @@ import re
 from typing import Dict, Any, Optional, Tuple, List
 from datetime import datetime
 from app.schemas import SessionState
-from app.dialogue_engine.protocol import ProtocolState
 
 class DialogueFSM:
     """

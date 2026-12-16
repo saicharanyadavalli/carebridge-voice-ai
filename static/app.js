@@ -234,6 +234,83 @@ class TTSAdapter {
   }
 }
 
+const I18N = {
+  en: {
+    startBtn: '🎙️ Start Conversation',
+    endBtn: '🛑 End Conversation',
+    doneSpeakingBtn: '✅ Done Speaking',
+    sendBtn: 'Send',
+    voiceOn: '🔊 AI Voice ON',
+    voiceOff: '🔇 Unmute AI',
+    themeDay: '☀️ Warm Day',
+    themeNight: '🌙 Ambient Night',
+    fontPlus: '🔠 A+ Text',
+    fontNormal: '🔠 A- Text',
+    transcriptTitle: '💬 Live Conversation',
+    realtimeBadge: 'Real-time',
+    alertsTitle: '🛡️ Caregiver Live Alerts',
+    statusTitle: '📊 Structured Elder Status',
+    noAlerts: 'No active safety alerts.',
+    noTranscript: 'Conversation will appear here once started.',
+    idlePrompt: 'Press Start Conversation to begin.',
+    wakingServer: 'Connecting to server (waking up, please give it a moment)...',
+    inputPlaceholder: 'Or type your reply here and press Enter...',
+    summaryTitle: '📋 Caregiver End-of-Call Summary',
+    copyBtn: '📋 Copy',
+    copiedBtn: '✅ Copied',
+    printBtn: '🖨️ Print',
+    closeBtn: '✕ Close Report',
+    sumOverview: 'Call Overview',
+    sumKeyPoints: 'Key Observations',
+    sumConcerns: 'Detected Concerns',
+    sumActions: 'Suggested Caregiver Follow-Up',
+    disclaimer: 'CareBridge is an AI elderly care companion and does not provide medical diagnoses, treatment plans, or medical triage. In a severe emergency, dial emergency services (112, 108, or 911).',
+    statusLabels: {
+      mood: 'Mood', sleep: 'Sleep', breakfast: 'Breakfast', lunch: 'Lunch',
+      dinner: 'Dinner', medicationTaken: 'Medication', hydration: 'Hydration',
+      painPresent: 'Pain', painLocation: 'Pain Area', painSeverity: 'Pain Level',
+      dizziness: 'Dizziness', fallReported: 'Fall'
+    }
+  },
+  hi: {
+    startBtn: '🎙️ बातचीत शुरू करें',
+    endBtn: '🛑 बातचीत समाप्त करें',
+    doneSpeakingBtn: '✅ बोलना हो गया',
+    sendBtn: 'भेजें',
+    voiceOn: '🔊 आवाज़ चालू',
+    voiceOff: '🔇 आवाज़ बंद',
+    themeDay: '☀️ दिन मोड',
+    themeNight: '🌙 रात मोड',
+    fontPlus: '🔠 बड़ा टेक्स्ट',
+    fontNormal: '🔠 सामान्य टेक्स्ट',
+    transcriptTitle: '💬 लाइव बातचीत',
+    realtimeBadge: 'रीयल-टाइम',
+    alertsTitle: '🛡️ देखभालकर्ता अलर्ट',
+    statusTitle: '📊 बुजुर्ग की स्थिति',
+    noAlerts: 'कोई सक्रिय सुरक्षा अलर्ट नहीं है।',
+    noTranscript: 'शुरू करने पर बातचीत यहाँ दिखाई देगी।',
+    idlePrompt: 'बातचीत शुरू करने के लिए Start Conversation पर क्लिक करें।',
+    wakingServer: 'सर्वर से जुड़ रहे हैं (कृपया एक क्षण प्रतीक्षा करें)...',
+    inputPlaceholder: 'या अपना जवाब यहाँ लिखें और Enter दबाएं...',
+    summaryTitle: '📋 देखभालकर्ता कॉल सारांश',
+    copyBtn: '📋 कॉपी करें',
+    copiedBtn: '✅ कॉपी हो गया',
+    printBtn: '🖨️ प्रिंट करें',
+    closeBtn: '✕ बंद करें',
+    sumOverview: 'कॉल का सारांश',
+    sumKeyPoints: 'मुख्य बातें',
+    sumConcerns: 'पहचानी गई चिंताएँ',
+    sumActions: 'देखभालकर्ता के लिए सुझाव',
+    disclaimer: 'CareBridge एक AI बुजुर्ग देखभाल साथी है और यह चिकित्सीय निदान या उपचार प्रदान नहीं करता। गंभीर आपातकाल में 112 या 108 पर कॉल करें।',
+    statusLabels: {
+      mood: 'मूड', sleep: 'नींद', breakfast: 'नाश्ता', lunch: 'दोपहर भोजन',
+      dinner: 'रात भोजन', medicationTaken: 'दवाई', hydration: 'पानी',
+      painPresent: 'दर्द', painLocation: 'दर्द स्थान', painSeverity: 'दर्द स्तर',
+      dizziness: 'चक्कर', fallReported: 'गिरना'
+    }
+  }
+};
+
 class CareBridgeController {
   constructor() {
     this.currentState = State.IDLE;
@@ -245,21 +322,28 @@ class CareBridgeController {
     this.accumulatedTranscript = '';
     this.isCallActive = false;
     this.chatAbortController = null;
+    this.lastReport = null;
+    this.callTimerInterval = null;
+    this.callStartMs = null;
 
     this.currentLang = 'en-US';
     this.btnLang = document.getElementById('btnLang');
     this.stateBadge = document.getElementById('stateBadge');
     this.stateText = document.getElementById('stateText');
+    this.callTimerEl = document.getElementById('callTimer');
     this.activeSpeechText = document.getElementById('activeSpeechText');
     this.btnStart = document.getElementById('btnStart');
+    this.btnStopSpeaking = document.getElementById('btnStopSpeaking');
     this.btnEnd = document.getElementById('btnEnd');
     this.btnMute = document.getElementById('btnMute');
     this.btnTheme = document.getElementById('btnTheme');
+    this.btnFontSize = document.getElementById('btnFontSize');
     this.transcriptList = document.getElementById('transcriptList');
     this.alertsContainer = document.getElementById('alertsContainer');
     this.statusIndicators = document.getElementById('statusIndicators');
     this.summaryModal = document.getElementById('summaryModal');
     this.errorBanner = document.getElementById('errorBanner');
+    this.urgentBanner = document.getElementById('urgentBanner');
     this.voiceOrb = document.getElementById('voiceOrb');
     this.voiceOrbWrapper = document.getElementById('voiceOrbWrapper');
     this.voiceOrbIcon = document.getElementById('voiceOrbIcon');
@@ -268,11 +352,13 @@ class CareBridgeController {
     this.audioStream = null;
     this.mediaRecorder = null;
     this.audioChunks = [];
+    this.vadContext = null;
+    this.vadMonitorId = null;
 
     this._initBedsideClock();
-    this._initMediaRecorder();
     this._initSpeechRecognition();
     this._bindEvents();
+    this._applyLocale();
     this._checkServerWarmup();
   }
 
@@ -483,9 +569,42 @@ class CareBridgeController {
     });
 
     this.btnMute.addEventListener('click', () => {
-      const muted = this.tts.toggleMute();
-      this.btnMute.innerHTML = muted ? '🔇 Unmute AI' : '🔊 AI Voice ON';
+      this.tts.toggleMute();
+      this._applyLocale();
     });
+
+    if (this.btnStopSpeaking) {
+      this.btnStopSpeaking.addEventListener('click', () => {
+        if (this.isCallActive && this.currentState === State.LISTENING) {
+          this.stopListening();
+        }
+      });
+    }
+
+    if (this.btnFontSize) {
+      const applyLarge = (isLarge) => {
+        document.documentElement.classList.toggle('large-text', isLarge);
+        this.btnFontSize.setAttribute('aria-pressed', isLarge ? 'true' : 'false');
+        this._applyLocale();
+      };
+      this.btnFontSize.addEventListener('click', () => {
+        const next = !document.documentElement.classList.contains('large-text');
+        localStorage.setItem('carebridge_large_text', next ? '1' : '0');
+        applyLarge(next);
+      });
+      if (localStorage.getItem('carebridge_large_text') === '1') {
+        applyLarge(true);
+      }
+    }
+
+    const btnCopySummary = document.getElementById('btnCopySummary');
+    if (btnCopySummary) {
+      btnCopySummary.addEventListener('click', () => this._copySummary());
+    }
+    const btnPrintSummary = document.getElementById('btnPrintSummary');
+    if (btnPrintSummary) {
+      btnPrintSummary.addEventListener('click', () => window.print());
+    }
 
     // Language toggle (English / Hindi)
     if (this.btnLang) {
@@ -498,17 +617,15 @@ class CareBridgeController {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
         if (isDark) {
           document.documentElement.removeAttribute('data-theme');
-          this.btnTheme.innerHTML = '☀️ Warm Day';
           localStorage.setItem('carebridge_theme', 'light');
         } else {
           document.documentElement.setAttribute('data-theme', 'dark');
-          this.btnTheme.innerHTML = '🌙 Ambient Night';
           localStorage.setItem('carebridge_theme', 'dark');
         }
+        this._applyLocale();
       });
       if (localStorage.getItem('carebridge_theme') === 'dark') {
         document.documentElement.setAttribute('data-theme', 'dark');
-        this.btnTheme.innerHTML = '🌙 Ambient Night';
       }
     }
 
@@ -533,6 +650,50 @@ class CareBridgeController {
     }
   }
 
+  _getLocale() {
+    return (this.currentLang && this.currentLang.startsWith('hi')) ? I18N.hi : I18N.en;
+  }
+
+  _applyLocale() {
+    const t = this._getLocale();
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const isLarge = document.documentElement.classList.contains('large-text');
+
+    if (this.btnStart) this.btnStart.textContent = t.startBtn;
+    if (this.btnEnd) this.btnEnd.textContent = t.endBtn;
+    if (this.btnStopSpeaking) this.btnStopSpeaking.textContent = t.doneSpeakingBtn;
+    if (this.btnMute) this.btnMute.textContent = this.tts.isMuted ? t.voiceOff : t.voiceOn;
+    if (this.btnTheme) this.btnTheme.textContent = isDark ? t.themeNight : t.themeDay;
+    if (this.btnFontSize) this.btnFontSize.textContent = isLarge ? t.fontNormal : t.fontPlus;
+
+    const manualInput = document.getElementById('manualInput');
+    if (manualInput) manualInput.placeholder = t.inputPlaceholder;
+    const btnSend = document.getElementById('btnSendText');
+    if (btnSend) btnSend.textContent = t.sendBtn;
+
+    const setElText = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    setElText('lblTranscriptTitle', t.transcriptTitle);
+    setElText('lblRealtimeBadge', t.realtimeBadge);
+    setElText('lblAlertsTitle', t.alertsTitle);
+    setElText('lblStatusTitle', t.statusTitle);
+    setElText('summaryTitle', t.summaryTitle);
+    setElText('btnCopySummary', t.copyBtn);
+    setElText('btnPrintSummary', t.printBtn);
+    setElText('btnCloseSummary', t.closeBtn);
+    setElText('lblSumOverview', t.sumOverview);
+    setElText('lblSumKeyPoints', t.sumKeyPoints);
+    setElText('lblSumConcerns', t.sumConcerns);
+    setElText('lblSumActions', t.sumActions);
+    setElText('disclaimerFooter', t.disclaimer);
+
+    if (this.currentState === State.IDLE && this.activeSpeechText) {
+      this.activeSpeechText.textContent = t.idlePrompt;
+    }
+  }
+
   toggleLanguage() {
     if (this.isCallActive) {
       this.showError("Please switch language before starting a conversation.");
@@ -540,17 +701,12 @@ class CareBridgeController {
     }
     if (this.currentLang === 'en-US') {
       this.currentLang = 'hi-IN';
-      if (this.btnLang) this.btnLang.innerHTML = '🌐 हिन्दी';
-      if (this.activeSpeechText) this.activeSpeechText.textContent = 'बातचीत शुरू करने के लिए Start Conversation पर क्लिक करें।';
-      const manualInput = document.getElementById('manualInput');
-      if (manualInput) manualInput.placeholder = 'या अपना जवाब यहाँ लिखें और Enter दबाएं...';
+      if (this.btnLang) this.btnLang.textContent = '🌐 हिन्दी';
     } else {
       this.currentLang = 'en-US';
-      if (this.btnLang) this.btnLang.innerHTML = '🌐 English';
-      if (this.activeSpeechText) this.activeSpeechText.textContent = 'Press Start Conversation to begin.';
-      const manualInput = document.getElementById('manualInput');
-      if (manualInput) manualInput.placeholder = 'Or type your reply here and press Enter...';
+      if (this.btnLang) this.btnLang.textContent = '🌐 English';
     }
+    this._applyLocale();
     this.tts.setLanguage(this.currentLang);
     if (this.recognition) {
       this.recognition.lang = this.currentLang;
@@ -629,6 +785,100 @@ class CareBridgeController {
   updateButtons() {
     this.btnStart.disabled = this.isCallActive;
     this.btnEnd.disabled = !this.isCallActive;
+    if (this.btnStopSpeaking) {
+      const showDone = this.useSarvamSTTOnly && this.isCallActive && this.currentState === State.LISTENING;
+      this.btnStopSpeaking.style.display = showDone ? 'inline-flex' : 'none';
+    }
+  }
+
+  _startCallTimer() {
+    this._stopCallTimer();
+    this.callStartMs = Date.now();
+    if (this.callTimerEl) {
+      this.callTimerEl.style.display = 'inline-flex';
+      this.callTimerEl.textContent = '⏱ 00:00';
+    }
+    this.callTimerInterval = setInterval(() => {
+      if (!this.callStartMs || !this.callTimerEl) return;
+      const secs = Math.floor((Date.now() - this.callStartMs) / 1000);
+      const mins = String(Math.floor(secs / 60)).padStart(2, '0');
+      const rem = String(secs % 60).padStart(2, '0');
+      this.callTimerEl.textContent = `⏱ ${mins}:${rem}`;
+    }, 1000);
+  }
+
+  _stopCallTimer() {
+    if (this.callTimerInterval) {
+      clearInterval(this.callTimerInterval);
+      this.callTimerInterval = null;
+    }
+    if (this.callTimerEl && !this.isCallActive) {
+      this.callTimerEl.style.display = 'none';
+    }
+  }
+
+  _releaseMicrophone() {
+    this._stopVadMonitor();
+    if (this.audioStream) {
+      try {
+        this.audioStream.getTracks().forEach(track => track.stop());
+      } catch (e) {}
+      this.audioStream = null;
+    }
+  }
+
+  _startVadMonitor() {
+    this._stopVadMonitor();
+    if (!this.audioStream) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      this.vadContext = new AudioCtx();
+      const source = this.vadContext.createMediaStreamSource(this.audioStream);
+      const analyser = this.vadContext.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      let heardSpeech = false;
+      let lastSpeechMs = Date.now();
+
+      this.vadMonitorId = setInterval(() => {
+        if (!this.isCallActive || this.currentState !== State.LISTENING) {
+          this._stopVadMonitor();
+          return;
+        }
+        analyser.getByteFrequencyData(data);
+        const avg = data.reduce((a, b) => a + b, 0) / data.length;
+        if (avg > 14) {
+          heardSpeech = true;
+          lastSpeechMs = Date.now();
+        } else if (heardSpeech && (Date.now() - lastSpeechMs) > 2000) {
+          this._stopVadMonitor();
+          this.stopListening();
+        }
+      }, 200);
+    } catch (e) {
+      // Fallback safely to manual Done Speaking button
+    }
+  }
+
+  _stopVadMonitor() {
+    if (this.vadMonitorId) {
+      clearInterval(this.vadMonitorId);
+      this.vadMonitorId = null;
+    }
+    if (this.vadContext) {
+      try { this.vadContext.close(); } catch (e) {}
+      this.vadContext = null;
+    }
+  }
+
+  showUrgentAlert(reason) {
+    if (!this.urgentBanner) return;
+    const isHi = this.currentLang && this.currentLang.startsWith('hi');
+    const prefix = isHi ? '🚨 तत्काल सुरक्षा अलर्ट: ' : '🚨 URGENT SAFETY ALERT: ';
+    this.urgentBanner.textContent = prefix + (reason || 'Immediate caregiver attention needed.');
+    this.urgentBanner.style.display = 'block';
   }
 
   showError(msg) {
@@ -653,7 +903,7 @@ class CareBridgeController {
     } catch (e) {
       console.log("CareBridge backend may be sleeping (cold start). Initiating warm-up ping...");
       if (this.activeSpeechText && this.currentState === State.IDLE) {
-        this.activeSpeechText.textContent = "Connecting to server (waking up, please give it a moment)...";
+        this.activeSpeechText.textContent = this._getLocale().wakingServer;
       }
       const warmInterval = setInterval(async () => {
         try {
@@ -661,7 +911,7 @@ class CareBridgeController {
           if (check.ok) {
             clearInterval(warmInterval);
             if (this.activeSpeechText && this.currentState === State.IDLE) {
-              this.activeSpeechText.textContent = "Press Start Conversation to begin.";
+              this.activeSpeechText.textContent = this._getLocale().idlePrompt;
             }
           }
         } catch (err) {}
@@ -675,9 +925,11 @@ class CareBridgeController {
       this.tts.unlockAudio();
       this.hideSummary();
       this.errorBanner.style.display = 'none';
+      if (this.urgentBanner) this.urgentBanner.style.display = 'none';
       this.isCallActive = true;
+      this._startCallTimer();
       this.transcriptList.innerHTML = '';
-      this.alertsContainer.innerHTML = '<p style="color: #64748b; font-size: 15px;">No active safety alerts.</p>';
+      this.renderAlerts([]);
       this.transitionTo(State.THINKING);
       this.activeSpeechText.textContent = "Connecting to server (waking up if sleeping, please wait)...";
 
@@ -734,6 +986,8 @@ class CareBridgeController {
       console.error(err);
       this.showError("Failed to connect to backend server. Make sure the server is running.");
       this.isCallActive = false;
+      this._stopCallTimer();
+      this._releaseMicrophone();
       this.transitionTo(State.IDLE);
     }
   }
@@ -749,8 +1003,11 @@ class CareBridgeController {
 
     if (this.useSarvamSTTOnly) {
       if (!this.audioStream) await this._initMediaRecorder();
-      this.activeSpeechText.textContent = "Listening to you with Sarvam AI STT... (speak now)";
+      this.activeSpeechText.textContent = this.currentLang.startsWith('hi')
+        ? "सुन रहे हैं... बोलने के बाद 'बोलना हो गया' दबाएं।"
+        : "Listening... Tap 'Done Speaking' when finished.";
       this._startMediaRecording();
+      this._startVadMonitor();
       this._resetSilenceTimer();
       return;
     }
@@ -784,9 +1041,12 @@ class CareBridgeController {
       this.speechPauseTimer = null;
     }
     if (this.useSarvamSTTOnly) {
+      this._stopVadMonitor();
       this._stopMediaRecordingAndTranscribe().then((text) => {
         if (text && text.trim() && this.isCallActive) {
           this.handleUserSpoke(text.trim());
+        } else if (this.isCallActive && this.currentState === State.LISTENING) {
+          this.startListening();
         }
       });
     }
@@ -891,11 +1151,13 @@ class CareBridgeController {
   async endCall() {
     if (!this.isCallActive) return;
     this.isCallActive = false;
+    this._stopCallTimer();
     if (this.chatAbortController) {
       this.chatAbortController.abort();
       this.chatAbortController = null;
     }
     this.stopListening();
+    this._releaseMicrophone();
     this.tts.stop();
     this.transitionTo(State.ENDING);
 
@@ -939,18 +1201,21 @@ class CareBridgeController {
 
   renderStatus(status) {
     if (!status) return;
+    const labels = this._getLocale().statusLabels;
     this.statusIndicators.innerHTML = '';
     const displayKeys = [
-      { key: 'mood', label: 'Mood' },
-      { key: 'sleep', label: 'Sleep' },
-      { key: 'breakfast', label: 'Breakfast' },
-      { key: 'lunch', label: 'Lunch' },
-      { key: 'dinner', label: 'Dinner' },
-      { key: 'medicationTaken', label: 'Medication' },
-      { key: 'painPresent', label: 'Pain' },
-      { key: 'painLocation', label: 'Pain Area' },
-      { key: 'dizziness', label: 'Dizziness' },
-      { key: 'fallReported', label: 'Fall' }
+      { key: 'mood', label: labels.mood },
+      { key: 'sleep', label: labels.sleep },
+      { key: 'breakfast', label: labels.breakfast },
+      { key: 'lunch', label: labels.lunch },
+      { key: 'dinner', label: labels.dinner },
+      { key: 'medicationTaken', label: labels.medicationTaken },
+      { key: 'hydration', label: labels.hydration },
+      { key: 'painPresent', label: labels.painPresent },
+      { key: 'painLocation', label: labels.painLocation },
+      { key: 'painSeverity', label: labels.painSeverity },
+      { key: 'dizziness', label: labels.dizziness },
+      { key: 'fallReported', label: labels.fallReported }
     ];
 
     displayKeys.forEach(item => {
@@ -958,13 +1223,21 @@ class CareBridgeController {
       if (val === true) val = "Yes";
       else if (val === false) val = "No";
       else if (val === null || val === undefined) val = "—";
+      else val = String(val);
 
       const badge = document.createElement('div');
       badge.className = 'status-badge-item';
-      badge.innerHTML = `
-        <span class="status-key">${item.label}:</span>
-        <span class="status-val">${val}</span>
-      `;
+
+      const keyEl = document.createElement('span');
+      keyEl.className = 'status-key';
+      keyEl.textContent = `${item.label}:`;
+
+      const valEl = document.createElement('span');
+      valEl.className = 'status-val';
+      valEl.textContent = val;
+
+      badge.appendChild(keyEl);
+      badge.appendChild(valEl);
       this.statusIndicators.appendChild(badge);
     });
   }
@@ -973,32 +1246,60 @@ class CareBridgeController {
     if (!this.alertsContainer) return;
 
     if (!activeConcerns || activeConcerns.length === 0) {
-      this.alertsContainer.innerHTML = '<p class="empty-placeholder" style="padding: 8px 0;">No active safety alerts.</p>';
+      this.alertsContainer.innerHTML = '';
+      const emptyP = document.createElement('p');
+      emptyP.className = 'empty-placeholder';
+      emptyP.style.padding = '8px 0';
+      emptyP.textContent = this._getLocale().noAlerts;
+      this.alertsContainer.appendChild(emptyP);
       return;
+    }
+
+    const highConcern = activeConcerns.find(c => String(c.level || '').toLowerCase() === 'high');
+    if (highConcern) {
+      this.showUrgentAlert(highConcern.reason);
     }
 
     this.alertsContainer.innerHTML = '';
     activeConcerns.forEach(concern => {
+      const level = String(concern.level || 'low').toLowerCase();
       const alertDiv = document.createElement('div');
-      alertDiv.className = `alert-item alert-${concern.level}`;
-      const timeStr = concern.timestamp 
-        ? new Date(concern.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
+      alertDiv.className = `alert-item alert-${level}`;
+      const timeStr = concern.timestamp
+        ? new Date(concern.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-      alertDiv.innerHTML = `
-        <div class="alert-header">
-          <span>Level: ${concern.level.toUpperCase()}</span>
-          <span>${timeStr}</span>
-        </div>
-        <div><strong>Reason:</strong> ${concern.reason || 'Check required'}</div>
-        <div><strong>Suggested Action:</strong> ${concern.action || 'Monitor elder'}</div>
-      `;
+      const header = document.createElement('div');
+      header.className = 'alert-header';
+      const lvlSpan = document.createElement('span');
+      lvlSpan.textContent = `Level: ${level.toUpperCase()}`;
+      const timeSpan = document.createElement('span');
+      timeSpan.textContent = timeStr;
+      header.appendChild(lvlSpan);
+      header.appendChild(timeSpan);
+
+      const reasonDiv = document.createElement('div');
+      const reasonStrong = document.createElement('strong');
+      reasonStrong.textContent = 'Reason: ';
+      reasonDiv.appendChild(reasonStrong);
+      reasonDiv.appendChild(document.createTextNode(concern.reason || 'Check required'));
+
+      const actionDiv = document.createElement('div');
+      const actionStrong = document.createElement('strong');
+      actionStrong.textContent = 'Suggested Action: ';
+      actionDiv.appendChild(actionStrong);
+      actionDiv.appendChild(document.createTextNode(concern.action || 'Monitor elder'));
+
+      alertDiv.appendChild(header);
+      alertDiv.appendChild(reasonDiv);
+      alertDiv.appendChild(actionDiv);
       this.alertsContainer.appendChild(alertDiv);
     });
   }
 
   displaySummary(report) {
     if (!report) return;
+    this.lastReport = report;
     document.getElementById('sumOverallStatus').textContent = report.overall_status.replace('_', ' ');
     document.getElementById('sumOverallStatus').className = `overall-status-badge status-${report.overall_status}`;
     document.getElementById('sumOverview').textContent = report.summary;
@@ -1027,15 +1328,47 @@ class CareBridgeController {
     if (report.concerns && report.concerns.length > 0) {
       report.concerns.forEach(c => {
         const li = document.createElement('li');
-        li.textContent = `[${c.level.toUpperCase()}] ${c.issue || c.reason || 'Concern noted'}`;
+        li.textContent = `[${String(c.level || 'low').toUpperCase()}] ${c.issue || c.reason || 'Concern noted'}`;
         cList.appendChild(li);
       });
     } else {
-      cList.innerHTML = '<li>No major concerns detected during call.</li>';
+      const li = document.createElement('li');
+      li.textContent = 'No major concerns detected during call.';
+      cList.appendChild(li);
     }
 
     this.summaryModal.style.display = 'block';
     this.summaryModal.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  async _copySummary() {
+    if (!this.lastReport) return;
+    const r = this.lastReport;
+    const lines = [
+      `CareBridge — Caregiver End-of-Call Summary`,
+      `Status: ${String(r.overall_status || 'stable').replace('_', ' ').toUpperCase()}`,
+      ``,
+      `Overview: ${r.summary || ''}`,
+      ``,
+      `Key Observations:`,
+      ...(r.key_points || []).map(p => `- ${p}`),
+      ``,
+      `Detected Concerns:`,
+      ...((r.concerns && r.concerns.length) ? r.concerns.map(c => `- [${String(c.level || 'low').toUpperCase()}] ${c.issue || c.reason || 'Concern noted'}`) : ['- None']),
+      ``,
+      `Suggested Caregiver Follow-Up:`,
+      ...(r.caregiver_actions || []).map(a => `- ${a}`)
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      const btn = document.getElementById('btnCopySummary');
+      if (btn) {
+        btn.textContent = this._getLocale().copiedBtn;
+        setTimeout(() => { btn.textContent = this._getLocale().copyBtn; }, 2000);
+      }
+    } catch (e) {
+      this.showError("Could not copy report to clipboard.");
+    }
   }
 
   hideSummary() {

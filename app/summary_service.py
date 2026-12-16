@@ -24,6 +24,34 @@ You MUST reply with ONLY a JSON object with this exact schema:
 class SummaryService:
     """Generates comprehensive caregiver summary at the end of a session."""
 
+    _client: Any = None
+    _client_loop: Any = None
+
+    @classmethod
+    def get_client(cls) -> httpx.AsyncClient:
+        """Returns a shared persistent httpx client bound to the active event loop."""
+        import asyncio
+        try:
+            current_loop = asyncio.get_running_loop()
+        except RuntimeError:
+            current_loop = None
+
+        if (
+            cls._client is None
+            or cls._client.is_closed
+            or getattr(cls, "_client_loop", None) != current_loop
+        ):
+            cls._client = httpx.AsyncClient(timeout=httpx.Timeout(config.REQUEST_TIMEOUT, connect=5.0))
+            cls._client_loop = current_loop
+        return cls._client
+
+    @classmethod
+    async def close_client(cls) -> None:
+        """Closes persistent httpx client on shutdown."""
+        if cls._client and not cls._client.is_closed:
+            await cls._client.aclose()
+            cls._client = None
+
     @classmethod
     async def generate_summary(cls, session: SessionState) -> Dict[str, Any]:
         """
@@ -51,9 +79,17 @@ class SummaryService:
             "recentTurns": session.recentTurns
         }
 
-        user_content = f"Summarize this elder session:\n{json.dumps(call_details, default=str)}"
+        lang = getattr(session, "language", "en") or "en"
+        lang_instruction = (
+            "\nWrite the 'summary', 'key_points', 'concerns[].issue', and 'caregiver_actions' text in natural Hindi (Devanagari), while keeping JSON keys in English."
+            if lang.startswith("hi")
+            else ""
+        )
+        user_content = f"Summarize this elder session:{lang_instruction}\n{json.dumps(call_details, default=str)}"
 
-        # 1. Try Gemini first (with multi-key rotation and resilient model fallbacks)
+        client = cls.get_client()
+
+        # 1. Try Gemini first (with multi-key rotation, resilient model fallbacks, and bounded retry budget)
         gemini_keys = config.GEMINI_API_KEYS
         if gemini_keys:
             models_to_try = [config.GEMINI_MODEL]
@@ -61,35 +97,43 @@ class SummaryService:
                 if fallback_m not in models_to_try:
                     models_to_try.append(fallback_m)
 
-            async with httpx.AsyncClient(timeout=config.REQUEST_TIMEOUT) as client:
-                for current_model in models_to_try:
-                    for idx, key in enumerate(gemini_keys):
-                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{current_model}:generateContent?key={key}"
-                        payload = {
-                            "systemInstruction": {"parts": [{"text": SUMMARY_PROMPT}]},
-                            "contents": [{"role": "user", "parts": [{"text": user_content}]}],
-                            "generationConfig": {
-                                "temperature": 0.2,
-                                "responseMimeType": "application/json"
-                            }
+            total_attempts = 0
+            max_total_attempts = 4
+
+            for current_model in models_to_try:
+                for idx, key in enumerate(gemini_keys):
+                    if total_attempts >= max_total_attempts:
+                        logger.warning("Summary: Gemini retry budget reached. Falling back to next provider.")
+                        break
+                    total_attempts += 1
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{current_model}:generateContent?key={key}"
+                    payload = {
+                        "systemInstruction": {"parts": [{"text": SUMMARY_PROMPT}]},
+                        "contents": [{"role": "user", "parts": [{"text": user_content}]}],
+                        "generationConfig": {
+                            "temperature": 0.2,
+                            "responseMimeType": "application/json"
                         }
-                        try:
-                            resp = await client.post(url, json=payload)
-                            if resp.status_code == 200:
-                                data = resp.json()
-                                candidates = data.get("candidates", [])
-                                if candidates:
-                                    parts = candidates[0].get("content", {}).get("parts", [])
-                                    if parts:
-                                        raw_text = parts[0].get("text", "").strip()
-                                        parsed = json.loads(raw_text)
-                                        if "summary" in parsed and "overall_status" in parsed:
-                                            logger.info(f"Summary successfully generated via Gemini ({current_model}) using key #{idx+1}")
-                                            return parsed
-                            else:
-                                logger.warning(f"Summary: Gemini ({current_model}) key #{idx+1} failed with HTTP {resp.status_code}. Trying next key...")
-                        except Exception as e:
-                            logger.warning(f"Summary: Gemini ({current_model}) key #{idx+1} error: {e}. Trying next key...")
+                    }
+                    try:
+                        resp = await client.post(url, json=payload)
+                        if resp.status_code == 200:
+                            data = resp.json()
+                            candidates = data.get("candidates", [])
+                            if candidates:
+                                parts = candidates[0].get("content", {}).get("parts", [])
+                                if parts:
+                                    raw_text = parts[0].get("text", "").strip()
+                                    parsed = json.loads(raw_text)
+                                    if "summary" in parsed and "overall_status" in parsed:
+                                        logger.info(f"Summary successfully generated via Gemini ({current_model}) using key #{idx+1}")
+                                        return parsed
+                        else:
+                            logger.warning(f"Summary: Gemini ({current_model}) key #{idx+1} failed with HTTP {resp.status_code}. Trying next key...")
+                    except Exception as e:
+                        logger.warning(f"Summary: Gemini ({current_model}) key #{idx+1} error: {e}. Trying next key...")
+                if total_attempts >= max_total_attempts:
+                    break
 
         # 2. Secondary fallback: OpenRouter / NVIDIA NIM
         messages = [
@@ -99,40 +143,39 @@ class SummaryService:
 
         provider_calls = []
         if config.OPENROUTER_API_KEY and not config.OPENROUTER_API_KEY.startswith("your_"):
-            provider_calls.append(("OpenRouter", "https://openrouter.ai/api/v1/chat/completions", {"Authorization": f"Bearer {config.OPENROUTER_API_KEY}", "Content-Type": "application/json", "HTTP-Referer": "https://carebridge.local"}, config.OPENROUTER_MODEL))
+            provider_calls.append(("OpenRouter", "https://openrouter.ai/api/v1/chat/completions", {"Authorization": f"Bearer {config.OPENROUTER_API_KEY}", "Content-Type": "application/json", "HTTP-Referer": "https://carebridge-frontend-6wyh.onrender.com"}, config.OPENROUTER_MODEL))
         if config.NVIDIA_API_KEY and not config.NVIDIA_API_KEY.startswith("your_"):
             provider_calls.append(("NVIDIA NIM", f"{config.NVIDIA_BASE_URL.rstrip('/')}/chat/completions", {"Authorization": f"Bearer {config.NVIDIA_API_KEY}", "Content-Type": "application/json"}, config.NVIDIA_MODEL))
 
-        async with httpx.AsyncClient(timeout=config.REQUEST_TIMEOUT) as client:
-            for p_name, p_url, p_headers, p_model in provider_calls:
-                payload = {
-                    "model": p_model,
-                    "messages": messages,
-                    "response_format": {"type": "json_object"},
-                    "temperature": 0.2,
-                    "max_tokens": 1200
-                }
-                try:
-                    response = await client.post(p_url, headers=p_headers, json=payload)
-                    if response.status_code == 200:
-                        data = response.json()
-                        choices = data.get("choices", [])
-                        if choices:
-                            raw_content = choices[0].get("message", {}).get("content")
-                            if raw_content and isinstance(raw_content, str):
-                                content = raw_content.strip()
-                                if content.startswith("```json"):
-                                    content = content[7:]
-                                elif content.startswith("```"):
-                                    content = content[3:]
-                                if content.endswith("```"):
-                                    content = content[:-3]
-                                parsed = json.loads(content.strip())
-                                if "summary" in parsed and "overall_status" in parsed:
-                                    logger.info(f"Summary successfully generated via {p_name}")
-                                    return parsed
-                except Exception as e:
-                    logger.error(f"Error generating summary via {p_name}: {e}")
+        for p_name, p_url, p_headers, p_model in provider_calls:
+            payload = {
+                "model": p_model,
+                "messages": messages,
+                "response_format": {"type": "json_object"},
+                "temperature": 0.2,
+                "max_tokens": 1200
+            }
+            try:
+                response = await client.post(p_url, headers=p_headers, json=payload)
+                if response.status_code == 200:
+                    data = response.json()
+                    choices = data.get("choices", [])
+                    if choices:
+                        raw_content = choices[0].get("message", {}).get("content")
+                        if raw_content and isinstance(raw_content, str):
+                            content = raw_content.strip()
+                            if content.startswith("```json"):
+                                content = content[7:]
+                            elif content.startswith("```"):
+                                content = content[3:]
+                            if content.endswith("```"):
+                                content = content[:-3]
+                            parsed = json.loads(content.strip())
+                            if "summary" in parsed and "overall_status" in parsed:
+                                logger.info(f"Summary successfully generated via {p_name}")
+                                return parsed
+            except Exception as e:
+                logger.error(f"Error generating summary via {p_name}: {e}")
 
         # 3. Fallback to deterministic elderly care heuristic summary
         logger.info("Engaging elderly care heuristic summary generation.")
@@ -173,6 +216,18 @@ class SummaryService:
         elif es.get("dinner") is False:
             key_points.append("Dinner was reported skipped.")
             caregiver_actions.append("Ensure elder has dinner before bedtime.")
+
+        if es.get("hydration") is True:
+            key_points.append("Hydration confirmed adequate.")
+        elif es.get("hydration") is False:
+            key_points.append("Low water intake reported.")
+            caregiver_actions.append("Encourage elder to drink water regularly.")
+        elif isinstance(es.get("hydration"), str) and es.get("hydration").strip():
+            key_points.append(f"Hydration noted: {es['hydration']}.")
+
+        if es.get("dizziness") is True:
+            key_points.append("Elder reported feeling dizzy.")
+            caregiver_actions.append("Check on elder for dizziness and ensure they remain seated safely.")
 
         if es.get("painPresent"):
             loc = es.get("painLocation") or "unspecified area"

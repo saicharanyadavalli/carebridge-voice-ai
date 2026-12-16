@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>CareBridge — Ambient Voice Companion for Elderly Care</title>
-  <link rel="stylesheet" href="style.css?v=3.0.0">
+  <link rel="stylesheet" href="style.css?v=3.1.0">
   <script>
     // In production static hosting, route API calls to Render backend Web Service
     if (window.location.hostname.includes("onrender.com") && !window.location.hostname.includes("backend")) {
@@ -41,6 +41,9 @@
         <button id="btnTheme" class="btn-secondary" title="Toggle Light / Dark Mode">
           ☀️ Warm Day
         </button>
+        <button id="btnFontSize" class="btn-secondary" title="Increase Text Size for Easier Reading" aria-pressed="false">
+          🔠 A+ Text
+        </button>
         <button id="btnMute" class="btn-secondary" title="Mute/Unmute Spoken AI Voice">
           🔊 AI Voice ON
         </button>
@@ -49,6 +52,7 @@
 
     <!-- Error / Notification banner -->
     <div id="errorBanner" class="notification-banner notif-error" role="alert" aria-live="assertive"></div>
+    <div id="urgentBanner" class="notification-banner notif-urgent" role="alert" aria-live="assertive"></div>
 
     <!-- Main Tactile Voice Hero Section -->
     <section class="interaction-card">
@@ -57,6 +61,7 @@
           <span class="pulse-circle"></span>
           <span id="stateText">IDLE</span>
         </div>
+        <span id="callTimer" class="call-timer-pill" style="display: none;" aria-label="Call duration">⏱ 00:00</span>
       </div>
 
       <!-- Centered Tactile Voice Orb with Ambient Wave Halos -->
@@ -77,6 +82,9 @@
         <button id="btnStart" class="btn-large btn-start">
           <span style="font-size: 18px;">🎙️</span> Start Conversation
         </button>
+        <button id="btnStopSpeaking" class="btn-large btn-secondary" style="display: none;">
+          ✅ Done Speaking
+        </button>
         <button id="btnEnd" class="btn-large btn-end" disabled>
           <span style="font-size: 18px;">🛑</span> End Conversation
         </button>
@@ -94,8 +102,8 @@
       <!-- Live Conversation Transcript Panel -->
       <section class="panel-card">
         <div class="panel-title">
-          <span>💬 Live Conversation</span>
-          <span style="font-size: 12px; font-weight: normal; color: var(--text-muted);">Real-time</span>
+          <span id="lblTranscriptTitle">💬 Live Conversation</span>
+          <span id="lblRealtimeBadge" style="font-size: 12px; font-weight: normal; color: var(--text-muted);">Real-time</span>
         </div>
         <div id="transcriptList" class="transcript-box" role="log" aria-live="polite" aria-atomic="false">
           <div class="empty-placeholder">
@@ -109,7 +117,7 @@
         <!-- Caregiver Live Safety Alerts -->
         <section class="panel-card">
           <div class="panel-title">
-            <span>🛡️ Caregiver Live Alerts</span>
+            <span id="lblAlertsTitle">🛡️ Caregiver Live Alerts</span>
           </div>
           <div id="alertsContainer" class="alerts-list">
             <p class="empty-placeholder" style="padding: 8px 0;">No active safety alerts.</p>
@@ -119,7 +127,7 @@
         <!-- Structured Elder Status Telemetry -->
         <section class="panel-card">
           <div class="panel-title">
-            <span>📊 Structured Elder Status</span>
+            <span id="lblStatusTitle">📊 Structured Elder Status</span>
           </div>
           <div id="statusIndicators" class="status-indicators">
             <!-- Dynamic status tiles will be inserted here -->
@@ -132,35 +140,41 @@
     <section id="summaryModal" class="summary-container" role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
       <div class="summary-header">
         <h2 id="summaryTitle">📋 Caregiver End-of-Call Summary</h2>
-        <div style="display: flex; align-items: center; gap: 10px;">
+        <div class="summary-actions-bar" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <span id="sumOverallStatus" class="overall-status-badge status-stable">Stable</span>
+          <button id="btnCopySummary" class="btn-secondary" aria-label="Copy summary report">📋 Copy</button>
+          <button id="btnPrintSummary" class="btn-secondary" aria-label="Print summary report">🖨️ Print</button>
           <button id="btnCloseSummary" class="btn-secondary" aria-label="Close summary report" style="font-weight: 700; cursor: pointer;">✕ Close Report</button>
         </div>
       </div>
 
       <div class="summary-section">
-        <h3>Call Overview</h3>
+        <h3 id="lblSumOverview">Call Overview</h3>
         <p id="sumOverview" style="font-size: 19px; color: var(--text-ink); line-height: 1.6;"></p>
       </div>
 
       <div class="summary-section">
-        <h3>Key Observations</h3>
+        <h3 id="lblSumKeyPoints">Key Observations</h3>
         <ul id="sumKeyPoints" class="summary-list"></ul>
       </div>
 
       <div class="summary-section">
-        <h3>Detected Concerns</h3>
+        <h3 id="lblSumConcerns">Detected Concerns</h3>
         <ul id="sumConcerns" class="summary-list"></ul>
       </div>
 
       <div class="summary-section">
-        <h3>Suggested Caregiver Follow-Up</h3>
+        <h3 id="lblSumActions">Suggested Caregiver Follow-Up</h3>
         <ul id="sumCaregiverActions" class="summary-list"></ul>
       </div>
     </section>
 
+    <footer id="disclaimerFooter" class="disclaimer-footer">
+      CareBridge is an AI elderly care companion and does not provide medical diagnoses, treatment plans, or medical triage. In a severe emergency, dial emergency services (112, 108, or 911).
+    </footer>
+
   </div>
 
-  <script src="app.js?v=3.0.0"></script>
+  <script src="app.js?v=3.1.0"></script>
 </body>
 </html>

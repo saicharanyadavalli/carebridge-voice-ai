@@ -54,7 +54,8 @@ You MUST reply with ONLY a valid JSON object adhering to this schema:
     "painLocation": "knee|head|back etc. or null",
     "painSeverity": "mild|moderate|severe or null",
     "dizziness": true|false|null,
-    "fallReported": true|false|null
+    "fallReported": true|false|null,
+    "hydration": true|false|null
   },
   "concern": {
     "level": "none|low|medium|high",

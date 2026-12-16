@@ -13,7 +13,7 @@ class ElderStatus(BaseModel):
     painSeverity: Optional[str] = None
     dizziness: Optional[bool] = None
     fallReported: Optional[bool] = None
-    hydration: Optional[bool] = None
+    hydration: Optional[Any] = None  # bool or descriptive string
 
 class MemoryItem(BaseModel):
     category: str = "general"

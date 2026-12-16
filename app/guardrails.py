@@ -49,6 +49,34 @@ class SafetyGuardrail:
         "चक्कर आ रहे", "सिर घूम रहा"
     ]
 
+    NEGATION_PREFIX_PATTERN = re.compile(
+        r"\b(?:not|no|never|don't|do not|didn't|did not|no longer|not feeling|free of|without)\s+(?:any\s+|feeling\s+|having\s+|getting\s+)?$"
+    )
+    NEGATION_SUFFIX_PATTERN = re.compile(
+        r"^\s*(?:has\s+passed|is\s+gone|went\s+away|stopped|resolved|better|नहीं)\b"
+    )
+
+    @classmethod
+    def _has_unnegated_match(cls, text_lower: str, keywords) -> bool:
+        """Returns True only if a keyword appears without immediate negation/resolution context."""
+        for kw in keywords:
+            if any(ord(c) > 127 for c in kw):
+                idx = text_lower.find(kw)
+                if idx != -1:
+                    after = text_lower[idx + len(kw): idx + len(kw) + 25]
+                    before = text_lower[max(0, idx - 25): idx]
+                    if "नहीं" in after or "नहीं" in before:
+                        continue
+                    return True
+            else:
+                for m in re.finditer(r'\b' + re.escape(kw) + r'\b', text_lower):
+                    before = text_lower[max(0, m.start() - 35): m.start()]
+                    after = text_lower[m.end(): m.end() + 30]
+                    if cls.NEGATION_PREFIX_PATTERN.search(before) or cls.NEGATION_SUFFIX_PATTERN.search(after):
+                        continue
+                    return True
+        return False
+
     @classmethod
     def check_emergency(cls, user_text: str, session: Optional[SessionState] = None) -> Optional[Dict[str, Any]]:
         """
@@ -62,14 +90,7 @@ class SafetyGuardrail:
         is_hindi = (session and getattr(session, 'language', 'en').startswith("hi")) or any('\u0900' <= ch <= '\u097f' for ch in user_text)
 
         def matches_any(keywords):
-            for kw in keywords:
-                if any(ord(c) > 127 for c in kw):
-                    if kw in text_lower:
-                        return True
-                else:
-                    if re.search(r'\b' + re.escape(kw) + r'\b', text_lower):
-                        return True
-            return False
+            return cls._has_unnegated_match(text_lower, keywords)
 
         # 1. Fall / Inability to get up (Highest Priority, with benign exclusions)
         is_fall_excluded = any(re.search(pat, text_lower) for pat in cls.FALL_EXCLUSIONS)
