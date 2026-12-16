@@ -4,13 +4,13 @@ from app.schemas import SessionState
 
 MEDICAL_DISCLAIMER = (
     "CareBridge is an AI conversational companion and does not provide medical diagnoses, "
-    "treatment plans, or clinical triage. In the event of a severe or life-threatening emergency, "
+    "treatment plans, or medical triage. In the event of a severe or life-threatening emergency, "
     "please immediately dial emergency services (112, 108, or 911)."
 )
 
 class SafetyGuardrail:
     """
-    Sub-millisecond Deterministic Clinical Safety Gate:
+    Sub-millisecond Deterministic Elderly Care Safety Gate:
     Runs before any LLM execution to intercept critical emergencies, falls,
     acute neurological/stroke distress, and cardiac events without risking LLM hallucinations.
     """

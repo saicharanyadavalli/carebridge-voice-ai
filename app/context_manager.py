@@ -72,7 +72,7 @@ class ContextManager:
         """
         Constructs context payload:
         1. System Instructions + Current Session Knowledge (summary, memory, elder status)
-        2. Dialogue State Machine Target Objective (zero-repetition clinical directive)
+        2. Dialogue State Machine Target Objective (zero-repetition elderly care directive)
         3. Recent conversation turns (last 4-8 turns)
         4. Current user message
         """

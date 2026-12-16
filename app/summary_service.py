@@ -7,7 +7,7 @@ from app.schemas import SessionState, FinalSummaryResponse
 
 logger = logging.getLogger("carebridge.summary")
 
-SUMMARY_PROMPT = """You are CareBridge clinical caregiver summarizer.
+SUMMARY_PROMPT = """You are CareBridge elderly care caregiver summarizer.
 Produce a structured, objective, empathetic end-of-call summary for a caregiver based on the elder's conversation session.
 Do not invent facts. Accurately reflect health status, pain, sleep, medications, and concerns noted.
 
@@ -31,7 +31,7 @@ class SummaryService:
         1. Google Gemini (gemini-3.5-flash-lite with Key 1 -> Key 2 -> Key 3 rotation)
         2. OpenRouter (secondary fallback)
         3. NVIDIA NIM (tertiary fallback)
-        4. Structured Clinical Heuristic Summary (guaranteed fail-safe)
+        4. Structured Elderly Care Heuristic Summary (guaranteed fail-safe)
         """
         # Determine baseline overall status
         status_rank = "stable"
@@ -134,13 +134,13 @@ class SummaryService:
                 except Exception as e:
                     logger.error(f"Error generating summary via {p_name}: {e}")
 
-        # 3. Fallback to deterministic clinical heuristic summary
-        logger.info("Engaging clinical heuristic summary generation.")
+        # 3. Fallback to deterministic elderly care heuristic summary
+        logger.info("Engaging elderly care heuristic summary generation.")
         return cls._build_heuristic_summary(session, status_rank)
 
     @classmethod
     def _build_heuristic_summary(cls, session: SessionState, status_rank: str) -> Dict[str, Any]:
-        """Provides a reliable, clinical summary directly from structured session state."""
+        """Provides a reliable, elderly care summary directly from structured session state."""
         key_points = []
         concerns = []
         caregiver_actions = []

@@ -224,7 +224,7 @@ class DialogueFSM:
                 cls.QUESTION_TEMPLATES_HI["pain_investigation"]
             )
 
-        # 2. Sequential clinical protocol dynamically adapted to current time of day
+        # 2. Sequential elderly care protocol dynamically adapted to current time of day
         protocol = cls.get_protocol_sequence(session)
         for topic in protocol:
             if topic in ("wrap_up",):

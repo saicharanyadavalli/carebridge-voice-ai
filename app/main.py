@@ -211,7 +211,7 @@ async def chat(request: ChatRequest):
     # 3. Build compact, FSM-guided context
     context_messages = ContextManager.build_compact_context(session, user_text)
 
-    # 4. Call LLM Service (Gemini with multi-key rotation -> OpenRouter -> NVIDIA -> Clinical Engine)
+    # 4. Call LLM Service (Gemini with multi-key rotation -> OpenRouter -> NVIDIA -> Elderly Care Engine)
     llm_result = await LLMService.chat_turn(context_messages, session=session)
 
     reply_text = llm_result.get("reply", "I am here with you. How can I help?")

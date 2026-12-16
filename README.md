@@ -12,14 +12,14 @@ A complete production-ready web application providing a continuous, natural voic
   - **Tier 1 (Primary)**: Google Gemini (`gemini-3.5-flash-lite`) with automatic failover rotation across 1–3 Google API keys if rate limits (429) or error codes occur.
   - **Tier 2 (Secondary Fallback)**: OpenRouter with active resilient models.
   - **Tier 3 (Tertiary Fallback)**: NVIDIA NIM API.
-  - **Tier 4 (Guaranteed Fail-Safe)**: Built-in state-aware clinical healthcare conversation engine.
+  - **Tier 4 (Guaranteed Fail-Safe)**: Built-in state-aware elderly care conversation engine.
 - **Bilingual Voice Support (English & Hindi)**:
   - English (`en-US`) and Hindi (`hi-IN` / हिन्दी) toggled directly from the UI.
   - High-quality, elder-respectful Hindi conversational prompting (using 'आप' and respectful particles like 'जी') in native Devanagari script.
   - Neural Hindi voice preference (Google, Microsoft Swara/Madhur Natural) with a calibrated calm speaking rate (0.90) for elderly comprehension.
 - **Safety Concern Detection**: Classifies concerns (`none`, `low`, `medium`, `high`) and displays real-time alerts on the caregiver panel.
 - **Elderly-Friendly UI**: High-contrast, large readable typography, accessible buttons, live transcript, and dynamic status indicators.
-- **End-of-Call Caregiver Report**: Generates clinical call summary, overall status (`stable`, `attention_needed`, `urgent`), key observations, and caregiver action items.
+- **End-of-Call Caregiver Report**: Generates elderly care call summary, overall status (`stable`, `attention_needed`, `urgent`), key observations, and caregiver action items.
 - **Dual Voice & Text Fallback**: Dual-input bar allows testing and interacting via typing or voice seamlessly.
 
 ---
@@ -36,7 +36,7 @@ carebridge-voice-ai/
 │   ├── memory_manager.py    # Memory deduplication and importance
 │   ├── concern_manager.py   # Safety concern validation & alert engine
 │   ├── context_manager.py   # Compact context builder & turn tracking
-│   ├── llm_service.py       # Multi-provider LLM client with clinical fallback
+│   ├── llm_service.py       # Multi-provider LLM client with elderly care fallback
 │   ├── summary_service.py   # Caregiver end-of-call report generator
 │   └── main.py              # FastAPI server & REST endpoints
 ├── static/
@@ -69,7 +69,7 @@ Copy `.env.example` to `.env`:
 ```bash
 cp .env.example .env
 ```
-Fill in your `OPENROUTER_API_KEY` or `NVIDIA_API_KEY` if desired. The application will automatically engage the clinical conversation engine if keys are omitted.
+Fill in your `OPENROUTER_API_KEY` or `NVIDIA_API_KEY` if desired. The application will automatically engage the elderly care conversation engine if keys are omitted.
 
 ### 3. Run Automated Tests
 ```bash

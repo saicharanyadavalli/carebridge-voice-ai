@@ -10,7 +10,7 @@ from app.dialogue_engine.fsm import DialogueFSM
 logger = logging.getLogger("carebridge.llm")
 
 class LLMService:
-    """Interacts with OpenRouter strictly using the model configured in .env with clinical fail-safe."""
+    """Interacts with OpenRouter strictly using the model configured in .env with elderly care fail-safe."""
 
     OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
@@ -266,7 +266,7 @@ class LLMService:
         1. Google Gemini (default: gemini-3.5-flash-lite, with Key 1 -> Key 2 -> Key 3 error rotation)
         2. OpenRouter (secondary fallback if Gemini keys fail or are exhausted)
         3. NVIDIA NIM (tertiary fallback if OpenRouter fails)
-        4. CareBridge Clinical Conversation Engine (guaranteed fail-safe)
+        4. CareBridge Elderly Care Conversation Engine (guaranteed fail-safe)
         """
         user_msg = messages[-1]["content"] if messages else ""
         if user_msg.startswith("<elder_utterance>") and user_msg.endswith("</elder_utterance>"):
@@ -287,8 +287,8 @@ class LLMService:
                 return result
             logger.info(f"{p_name} returned no response or failed. Moving to next provider in fallback hierarchy...")
 
-        # Seamlessly engage healthcare conversation engine if all remote calls failed or keys absent
-        logger.info("All remote LLM providers failed or keys absent. Seamlessly engaging CareBridge clinical conversation engine.")
+        # Seamlessly engage elderly care conversation engine if all remote calls failed or keys absent
+        logger.info("All remote LLM providers failed or keys absent. Seamlessly engaging CareBridge elderly care conversation engine.")
         return cls._simulate_mock_response(user_msg, session)
 
     @classmethod
@@ -323,7 +323,7 @@ class LLMService:
     @classmethod
     def _simulate_mock_response(cls, user_msg: str, session: Optional[SessionState] = None) -> Dict[str, Any]:
         """
-        State-aware clinical conversation engine:
+        State-aware elderly care conversation engine:
         - Accurately identifies what question was asked in the previous assistant turn.
         - Uses strict regex word boundaries to prevent substring matching bugs (e.g. 'ate' in 'created').
         - Handles speech-to-text slips (e.g. 'back first' for breakfast).
